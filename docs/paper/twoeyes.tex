@@ -23,7 +23,7 @@
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{0.55em}
 \setlist{itemsep=0.15em, topsep=0.3em}
-\setlist[description]{font=\normalfont\itshape}
+\setlist[description]{font=\normalfont\headfont\large, itemsep=0.9em, topsep=0.6em, parsep=0.3em}
 \titleformat{\section}{\headfont\fontsize{20}{24}\selectfont}{\thesection}{0.7em}{}
 \titleformat{\subsection}{\headfont\fontsize{15}{18}\selectfont}{\thesubsection}{0.6em}{}
 \titlespacing{\section}{0pt}{1.4em}{0.5em}
@@ -34,56 +34,83 @@
 \newcommand{\Cho}{C_{\mathrm{ho}}}
 \newcommand{\Syn}{\mathrm{Syn}}
 
-\title{\headfont\fontsize{24}{28}\selectfont Two Eyes: A Proposed Test of Whether Aggregated Multi-Perspective Distillations Reveal Structure in a Corpus}
+\title{\headfont\fontsize{24}{28}\selectfont Two Eyes: Do Disjoint Context Views Aggregated by a Central Agent Extract More Structure Than One Large Context?}
 \author{Ben O'Hara}
-\date{\headfont\fontsize{14}{18}\selectfont Proposal --- not yet run}
+\date{}
 
 \begin{document}
 \maketitle
 
 \section{Question}
 
+\subsection{Central Question}
+
+Can several agents, each holding a disjoint and smaller view of a corpus, extract structure from it and aggregate that structure upward to a central agent more efficiently than a single agent holding the corpus in one large context?
+
 \subsection{Observation}
 
 A main agent that coordinates many worker agents on a large software project appears to improve sharply after a period of work: it answers questions about the project more accurately and anticipates requests.
 
+\subsection{Context and Structure}
+
+\begin{itemize}
+\item The ability of a language model is measured by its cross-entropy (log-perplexity) on held-out text. The loss falls predictably with model size, data and compute~\cite{kaplan2020}. Lower loss means more of the structure that generates the text has been captured.
+\item Held-out log-perplexity has been proposed as the common measure of progress in model intelligence. Successive capabilities appeared as it crossed thresholds, and near those thresholds small reductions correspond to large changes in capability~\cite{pachocki2026}. A small change in the measure can therefore correspond to an abrupt change in behaviour.
+\item At inference time, context is the channel through which a model extracts structure from a corpus: the loss on a token falls as more preceding context is available~\cite{kaplan2020}.
+\item Use of a single long context degrades with its length. Information in the middle of a long context is used less reliably than information at its ends~\cite{liu2024}, and attention is spread over every token. Returns from additional context in one window diminish.
+\item For a corpus much larger than a model uses effectively in one context, the structure extracted therefore depends on how the corpus is presented, not only on how much of it is presented.
+\end{itemize}
+
 \subsection{Proposed Mechanism}
 
-Each worker reads part of the corpus and returns a description of it from a particular perspective. The main agent's context accumulates these descriptions. The proposal is that descriptions from different perspectives combine: together they expose structure in the corpus that no single description exposes, and that the same amount of raw corpus text does not expose either.
+The architecture is hierarchical, by analogy with an organism directed by a central nervous system.
+
+\begin{itemize}
+\item Workers are peripheral units. Each processes a disjoint part of the corpus in a small context, where extraction is most effective, and returns a distillation: a compressed description from one perspective.
+\item The central agent holds the distillations, not the corpus. It integrates them and directs further work: which part of the corpus to read next, and from which perspective.
+\end{itemize}
+
+The proposal is that
+\begin{enumerate}
+\item the integrated distillations contain more structure than one agent extracts from the whole corpus in one large context with the same reading budget;
+\item distillations from different perspectives combine, exposing structure that no single distillation exposes;
+\item distillations carry more structure per token than raw corpus text;
+\item direction by the central agent, based on what it has received, increases the structure extracted per worker.
+\end{enumerate}
 
 \subsection{Null Explanation}
 
-The improvement is accumulation alone. Each added description contributes information about the corpus; contributions overlap, so each one adds less than the one before; perspective and organisation do not matter beyond the information content.
+The improvement is accumulation alone. Each added description contributes information about the corpus; contributions overlap, so each one adds less than the one before. A single agent with the same reading budget in one context extracts as much. Perspective, hierarchy and direction add nothing beyond information content.
 
 \subsection{Scope}
 
-The test concerns the content of the aggregated context, measured by how well it predicts unseen parts of the corpus. It does not test anticipation of a user's requests, the main agent's behaviour, or effects of repeated interaction between agents.
+The test concerns the content of the aggregated context, measured by how well it predicts unseen parts of the corpus. It does not test anticipation of a user's requests or effects of repeated interaction between agents beyond the central agent's direction of workers.
 
 \section{Definitions}
 
 \begin{description}[leftmargin=1.2em, style=nextline]
-\item[Corpus split.] The files of a repository at a fixed snapshot are partitioned by file into a read set $\Ctr$ and a held-out set $\Cho$. Workers see only $\Ctr$.
+\item[Corpus Split] The files of a repository at a fixed snapshot are partitioned by file into a read set $\Ctr$ and a held-out set $\Cho$. Workers see only $\Ctr$.
 
-\item[Reference model.] A fixed open-weight language model $M$, used only for measurement. It does not generate any text in the experiment. For a context $X$, the code length of the held-out set is
+\item[Reference Model] A fixed open-weight language model $M$, used only for measurement. It does not generate any text in the experiment. For a context $X$, the code length of the held-out set is
 \[
 L(X) = -\log_2 p_M(\Cho \mid X),
 \]
 computed over held-out tokens only.
 
-\item[Distillation.] A text $d$ of exactly $\ell$ tokens written by a worker after reading one shard of $\Ctr$ through one lens. A lens is a fixed instruction specifying the perspective (Section~\ref{sec:workers}).
+\item[Distillation] A text $d$ of exactly $\ell$ tokens written by a worker after reading one shard of $\Ctr$ through one lens. A lens is a fixed instruction specifying the perspective (Section~\ref{sec:workers}).
 
-\item[Gain.] For a set of texts $D$ placed in the context,
+\item[Gain] For a set of texts $D$ placed in the context,
 \[
 G(D) = \frac{L(\varnothing) - L(D)}{|\Cho|} \quad \text{bits per held-out token.}
 \]
 $G$ is the reduction in log-perplexity of $M$ on the held-out set. It estimates the information in $D$ about $\Cho$ that $M$ can use~\cite{xu2020, deletang2024}.
 
-\item[Increment.] For an ordered sequence of distillations with prefixes $D_n = (d_1, \dots, d_n)$,
+\item[Increment] For an ordered sequence of distillations with prefixes $D_n = (d_1, \dots, d_n)$,
 \[
 \Delta_n = G(D_n) - G(D_{n-1}), \qquad G(D_0) = 0.
 \]
 
-\item[Pairwise synergy.]
+\item[Pairwise Synergy]
 \[
 \Syn(d_i, d_j) = G(\{d_i, d_j\}) - G(d_i) - G(d_j).
 \]
@@ -95,28 +122,39 @@ This is the negative of the interaction information~\cite{mcgill1954} as measure
 Each hypothesis is stated with the prediction that would support it. The null explanation predicts the opposite in every case.
 
 \begin{description}[leftmargin=1.2em, style=nextline]
-\item[H1. Cross-Perspective Synergy.] Pairs of distillations of the same shard from different lenses have higher mean synergy than pairs from the same lens:
+\item[H1 \quad Disjoint Views Exceed One Large Context] At equal reading budget and equal output length, the 16 distillations from disjoint views predict the held-out set better than distillations written by one agent that reads the whole read set in one context:
+\[
+G(D_{16}) - G(W^{\mathrm{long}}) > 0,
+\]
+where $W^{\mathrm{long}}$ is $16\ell$ tokens written by one worker given the combined reading budget of the 16 workers.
+
+\item[H2 \quad Cross-Perspective Synergy] Pairs of distillations of the same shard from different lenses have higher mean synergy than pairs from the same lens:
 \[
 \overline{\Syn}_{\text{diff}} - \overline{\Syn}_{\text{same}} > 0.
 \]
 
-\item[H2. Increasing Returns.] For the mixed-lens sequence, at least one increment exceeds the previous one:
+\item[H3 \quad Increasing Returns] For the mixed-lens sequence, at least one increment exceeds the previous one:
 \[
 \exists\, n \ge 2:\ \Delta_{n+1} - \Delta_n > 0.
 \]
 Under the null, $G(D_n)$ is concave in $n$ and every such difference is $\le 0$.
 
-\item[H3. Distillation Exceeds Raw Text.] At equal token count, distillations predict the held-out set better than excerpts of the read set:
+\item[H4 \quad Distillation Exceeds Raw Text] At equal token count, distillations predict the held-out set better than excerpts of the read set:
 \[
 G(D_n) - G(R_{n\ell}) > 0,
 \]
 where $R_{n\ell}$ is $n\ell$ tokens of contiguous excerpts sampled from $\Ctr$.
 
-\item[H4. Upward Compression.] A synthesis $S_{16}$ of length $\ell$, written by a top-level agent that reads only the 16 distillations, retains most of their gain and exceeds a single worker that reads all of $\Ctr$:
+\item[H5 \quad Upward Compression] A synthesis $S_{16}$ of length $\ell$, written by the central agent from the 16 distillations alone, retains most of their gain and exceeds a single worker that reads all of $\Ctr$:
 \[
 G(S_{16}) \ge 0.8\, G(D_{16}), \qquad G(S_{16}) > G(W_{16}),
 \]
 where $W_{16}$ is one distillation of length $\ell$ by one worker given the combined reading budget of the 16 workers.
+
+\item[H6 \quad Central Direction] Distillations assigned by the central agent, from what it has received so far, predict the held-out set better than the same number assigned at random:
+\[
+G(D^{\mathrm{dir}}_n) - G(D_n) > 0 \quad \text{for some } n \in \{4, 8, 16\}.
+\]
 \end{description}
 
 \section{Method}
@@ -139,6 +177,7 @@ where $W_{16}$ is one distillation of length $\ell$ by one worker given the comb
 \item Mixed set: 4 lenses $\times$ 4 shards = 16 distillations.
 \item Same-lens set: the general lens, 4 independent samples per shard = 16 distillations.
 \item Workers never see $\Cho$, the file list of $\Cho$, or any distillation by another worker.
+\item Central agent: Claude Haiku 5.5 with the same settings. It sees distillations only, never the corpus. It writes the synthesis $S_{16}$ and, in the directed condition, the assignments.
 \end{itemize}
 
 \subsection{Conditions}
@@ -157,6 +196,8 @@ Same-lens sequence & as above from the same-lens set \\
 Raw $R_{n\ell}$ & $n\ell$ tokens of random contiguous excerpts from $\Ctr$, 10 draws per $n$ \\
 Synthesis $S_{16}$ & top-level synthesis of the 16 mixed distillations, $\ell$ tokens, 10 samples \\
 Single reader $W_{16}$ & one worker reads all four shards with the combined budget, writes $\ell$ tokens, 10 samples \\
+Single reader $W^{\mathrm{long}}$ & one worker reads all four shards in one context with the combined budget, writes $16\ell$ tokens, 10 samples \\
+Directed $D^{\mathrm{dir}}_n$ & the central agent assigns each next worker a shard and a focus (at most 50 words) from the distillations so far; $n \in \{4, 8, 16\}$, 5 runs \\
 Foreign & 16 mixed distillations of an unrelated repository; controls for generic effects of long context \\
 \bottomrule
 \end{tabularx}
@@ -191,10 +232,12 @@ Let $g = \overline{G}(\text{single})$, the mean gain of one distillation. Margin
 \toprule
 Hypothesis & Rejected if \\
 \midrule
-H1 & the 95\% interval of $\overline{\Syn}_{\text{diff}} - \overline{\Syn}_{\text{same}}$ lies below $0.1\,g$ \\
-H2 & for every $n$, the upper bound of the interval of $\Delta_{n+1} - \Delta_n$ is $\le 0$ \\
-H3 & at $n = 16$, the upper bound of the interval of $G(D_{16}) - G(R_{16\ell})$ is $\le 0$ \\
-H4 & the upper bound of $G(S_{16}) / G(D_{16})$ is below $0.8$, or of $G(S_{16}) - G(W_{16})$ is $\le 0$ \\
+H1 & the upper bound of the interval of $G(D_{16}) - G(W^{\mathrm{long}})$ is $\le 0$ \\
+H2 & the 95\% interval of $\overline{\Syn}_{\text{diff}} - \overline{\Syn}_{\text{same}}$ lies below $0.1\,g$ \\
+H3 & for every $n$, the upper bound of the interval of $\Delta_{n+1} - \Delta_n$ is $\le 0$ \\
+H4 & at $n = 16$, the upper bound of the interval of $G(D_{16}) - G(R_{16\ell})$ is $\le 0$ \\
+H5 & the upper bound of $G(S_{16}) / G(D_{16})$ is below $0.8$, or of $G(S_{16}) - G(W_{16})$ is $\le 0$ \\
+H6 & for every $n \in \{4, 8, 16\}$, the upper bound of the interval of $G(D^{\mathrm{dir}}_n) - G(D_n)$ is $\le 0$ \\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -202,8 +245,8 @@ H4 & the upper bound of $G(S_{16}) / G(D_{16})$ is below $0.8$, or of $G(S_{16})
 \subsection{Verdicts}
 
 \begin{itemize}
-\item Mechanism rejected: H1, H2 and H3 are all rejected under both reference models.
-\item Mechanism supported: H1 and H3 hold under both reference models; H2 holding in addition supports the observed sharp improvement.
+\item Mechanism rejected: H1, H2 and H4 are all rejected under both reference models.
+\item Mechanism supported: H1 and H4 hold under both reference models. H2, H3 and H6 then indicate which parts of the mechanism contribute: cross-perspective combination, a sharp improvement, and central direction.
 \item Mixed outcomes are reported as such, hypothesis by hypothesis, without a combined verdict.
 \item A rejection under one reference model and not the other is reported as conditional on the model.
 \end{itemize}
@@ -211,8 +254,8 @@ H4 & the upper bound of $G(S_{16}) / G(D_{16})$ is below $0.8$, or of $G(S_{16})
 \section{Compute and Cost}
 
 \begin{itemize}
-\item Distillations: about 100 worker and synthesis calls on Claude Haiku 5.5. Estimate: under \$2.
-\item Measurement: about 250 conditions, each scoring 50{,}000 held-out tokens with a prefix of up to 16{,}000 tokens; about 15 million tokens per reference model (estimate).
+\item Distillations: about 200 worker, synthesis and direction calls on Claude Haiku 5.5. Estimate: under \$3.
+\item Measurement: about 280 conditions, each scoring 50{,}000 held-out tokens with a prefix of up to 16{,}000 tokens; about 16 million tokens per reference model (estimate).
 \item Hardware: measured on this machine (8 CPU cores, 15\,GB memory, no GPU), a 1.8B model scores 27 tokens per second and runs out of memory at 8{,}000 tokens of context under a 7\,GB limit. The measurement therefore requires a GPU. On a single 16\,GB GPU it is estimated at 1--2 hours per reference model.
 \end{itemize}
 
@@ -226,6 +269,9 @@ H4 & the upper bound of $G(S_{16}) / G(D_{16})$ is below $0.8$, or of $G(S_{16})
 \end{itemize}
 
 \begin{thebibliography}{9}\small
+\bibitem{pachocki2026} J.~Pachocki. Perplexity and intelligence. OpenAI, 22 November 2026. \url{https://openai.com/index/perplexity-and-intelligence/}.
+\bibitem{kaplan2020} J.~Kaplan, S.~McCandlish, T.~Henighan, T.~B.~Brown, B.~Chess, R.~Child, S.~Gray, A.~Radford, J.~Wu, D.~Amodei. Scaling laws for neural language models. arXiv:2001.08361, 2020.
+\bibitem{liu2024} N.~F.~Liu, K.~Lin, J.~Hewitt, A.~Paranjape, M.~Bevilacqua, F.~Petroni, P.~Liang. Lost in the middle: how language models use long contexts. \emph{TACL} 12:157--173, 2024.
 \bibitem{xu2020} Y.~Xu, S.~Zhao, J.~Song, R.~Stewart, S.~Ermon. A theory of usable information under computational constraints. \emph{ICLR}, 2020.
 \bibitem{deletang2024} G.~Delétang et al. Language modeling is compression. \emph{ICLR}, 2024.
 \bibitem{mcgill1954} W.~J.~McGill. Multivariate information transmission. \emph{Psychometrika} 19:97--116, 1954.

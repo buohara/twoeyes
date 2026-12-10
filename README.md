@@ -1,12 +1,12 @@
 # twoeyes
 
-Proposal for an experiment: do distillations of a corpus written from different perspectives, aggregated in one context, expose structure that no single distillation, and no equal amount of raw corpus text, exposes?
+Proposal for an experiment: can several agents, each holding a disjoint and smaller view of a corpus, extract structure from it and aggregate that structure upward to a central agent more efficiently than a single agent holding the corpus in one large context?
 
-The proposal is [docs/paper/twoeyes.pdf](docs/paper/twoeyes.pdf) (source: [twoeyes.tex](docs/paper/twoeyes.tex)). It defines the measure (reduction in a fixed reference model's code length on held-out files), four hypotheses, the method, and the results that would reject each hypothesis. It has not been run.
+The proposal is [docs/paper/twoeyes.pdf](docs/paper/twoeyes.pdf) (source: [twoeyes.tex](docs/paper/twoeyes.tex)). It defines the measure, six hypotheses, the method, and the results that would reject each hypothesis. It has not been run.
 
 ## Measure
 
-For distillations $D$ placed before held-out files $C_{ho}$, with a frozen reference model $M$:
+Structure extracted is measured as the reduction in a frozen reference model's log-perplexity on held-out files of the corpus. For texts $D$ placed before the held-out files $C_{ho}$:
 
 $$G(D) = \frac{-\log_2 p_M(C_{ho}) + \log_2 p_M(C_{ho} \mid D)}{|C_{ho}|} \quad \text{bits per held-out token.}$$
 
@@ -14,10 +14,12 @@ $$G(D) = \frac{-\log_2 p_M(C_{ho}) + \log_2 p_M(C_{ho} \mid D)}{|C_{ho}|} \quad 
 
 | | Prediction | Rejected if |
 |---|---|---|
-| H1 | different-lens pairs have more synergy than same-lens pairs | difference below 0.1 × single-distillation gain |
-| H2 | some added distillation helps more than the one before (increasing returns) | every increment difference ≤ 0 |
-| H3 | 16 distillations beat 16 × as many tokens of raw corpus text | difference ≤ 0 |
-| H4 | a one-page synthesis keeps ≥ 80% of the gain of all 16 | ratio below 0.8 or no better than one reader |
+| H1 | 16 distillations from disjoint views beat one agent reading everything in one context (same reading budget, same output length) | difference ≤ 0 |
+| H2 | different-lens pairs have more synergy than same-lens pairs | difference below 0.1 × single-distillation gain |
+| H3 | some added distillation helps more than the one before (increasing returns) | every increment difference ≤ 0 |
+| H4 | 16 distillations beat the same number of tokens of raw corpus text | difference ≤ 0 |
+| H5 | the central agent's one-page synthesis keeps ≥ 80% of the gain of all 16 | ratio below 0.8, or no better than one reader |
+| H6 | workers assigned by the central agent beat workers assigned at random | difference ≤ 0 at every size tested |
 
 ## Code in This Repository
 
@@ -33,4 +35,4 @@ cd docs/paper && make               # build the proposal (LuaLaTeX)
 
 ## Compute
 
-Distillations: Claude Haiku 5.5, under $2 (estimate). Measurement: about 15 million tokens scored per reference model (estimate), which needs a GPU; on an 8-core CPU without a GPU a 1.8B model measured 27 tokens per second.
+Distillations: Claude Haiku 5.5, under $3 (estimate). Measurement: about 16 million tokens scored per reference model (estimate), which needs a GPU; on an 8-core CPU without a GPU a 1.8B model measured 27 tokens per second.
