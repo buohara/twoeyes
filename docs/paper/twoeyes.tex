@@ -23,7 +23,7 @@
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{0.55em}
 \setlist{itemsep=0.15em, topsep=0.3em}
-\setlist[description]{font=\normalfont\headfont\large, itemsep=0.9em, topsep=0.6em, parsep=0.3em}
+\newcommand{\entry}[1]{\par\addvspace{1.0em}\noindent{\headfont\large #1}\par\nopagebreak\vspace{0.45em}\noindent\ignorespaces}
 \titleformat{\section}{\headfont\fontsize{20}{24}\selectfont}{\thesection}{0.7em}{}
 \titleformat{\subsection}{\headfont\fontsize{15}{18}\selectfont}{\thesubsection}{0.6em}{}
 \titlespacing{\section}{0pt}{1.4em}{0.5em}
@@ -88,74 +88,81 @@ The test concerns the content of the aggregated context, measured by how well it
 
 \section{Definitions}
 
-\begin{description}[leftmargin=1.2em, style=nextline]
-\item[Corpus Split] The files of a repository at a fixed snapshot are partitioned by file into a read set $\Ctr$ and a held-out set $\Cho$. Workers see only $\Ctr$.
+\entry{Corpus Split}
+The files of a repository at a fixed snapshot are partitioned by file into a read set $\Ctr$ and a held-out set $\Cho$. Workers see only $\Ctr$.
 
-\item[Reference Model] A fixed open-weight language model $M$, used only for measurement. It does not generate any text in the experiment. For a context $X$, the code length of the held-out set is
+\entry{Reference Model}
+A fixed open-weight language model $M$, used only for measurement. It does not generate any text in the experiment. For a context $X$, the code length of the held-out set is
 \[
 L(X) = -\log_2 p_M(\Cho \mid X),
 \]
 computed over held-out tokens only.
 
-\item[Distillation] A text $d$ of exactly $\ell$ tokens written by a worker after reading one shard of $\Ctr$ through one lens. A lens is a fixed instruction specifying the perspective (Section~\ref{sec:workers}).
+\entry{Distillation}
+A text $d$ of exactly $\ell$ tokens written by a worker after reading one shard of $\Ctr$ through one lens. A lens is a fixed instruction specifying the perspective (Section~\ref{sec:workers}).
 
-\item[Gain] For a set of texts $D$ placed in the context,
+\entry{Gain}
+For a set of texts $D$ placed in the context,
 \[
 G(D) = \frac{L(\varnothing) - L(D)}{|\Cho|} \quad \text{bits per held-out token.}
 \]
 $G$ is the reduction in log-perplexity of $M$ on the held-out set. It estimates the information in $D$ about $\Cho$ that $M$ can use~\cite{xu2020, deletang2024}.
 
-\item[Increment] For an ordered sequence of distillations with prefixes $D_n = (d_1, \dots, d_n)$,
+\entry{Increment}
+For an ordered sequence of distillations with prefixes $D_n = (d_1, \dots, d_n)$,
 \[
 \Delta_n = G(D_n) - G(D_{n-1}), \qquad G(D_0) = 0.
 \]
 
-\item[Pairwise Synergy]
+\entry{Pairwise Synergy}
 \[
 \Syn(d_i, d_j) = G(\{d_i, d_j\}) - G(d_i) - G(d_j).
 \]
 This is the negative of the interaction information~\cite{mcgill1954} as measured by $M$. Redundancy makes it negative; information present only in the pair makes it positive. A positive value means synergy exceeds redundancy~\cite{williams2010}.
-\end{description}
 
 \section{Hypotheses}
 
 Each hypothesis is stated with the prediction that would support it. The null explanation predicts the opposite in every case.
 
-\begin{description}[leftmargin=1.2em, style=nextline]
-\item[H1 \quad Disjoint Views Exceed One Large Context] At equal reading budget and equal output length, the 16 distillations from disjoint views predict the held-out set better than distillations written by one agent that reads the whole read set in one context:
+\entry{H1 \quad Disjoint Views Exceed One Large Context}
+At equal reading budget and equal output length, the 16 distillations from disjoint views predict the held-out set better than distillations written by one agent that reads the whole read set in one context:
 \[
-G(D_{16}) - G(W^{\mathrm{long}}) > 0,
+G(D_{16}) - G(W^{\text{long}}) > 0,
 \]
-where $W^{\mathrm{long}}$ is $16\ell$ tokens written by one worker given the combined reading budget of the 16 workers.
+where $W^{\text{long}}$ is $16\ell$ tokens written by one worker given the combined reading budget of the 16 workers.
 
-\item[H2 \quad Cross-Perspective Synergy] Pairs of distillations of the same shard from different lenses have higher mean synergy than pairs from the same lens:
+\entry{H2 \quad Cross-Perspective Synergy}
+Pairs of distillations of the same shard from different lenses have higher mean synergy than pairs from the same lens:
 \[
 \overline{\Syn}_{\text{diff}} - \overline{\Syn}_{\text{same}} > 0.
 \]
 
-\item[H3 \quad Increasing Returns] For the mixed-lens sequence, at least one increment exceeds the previous one:
+\entry{H3 \quad Increasing Returns}
+For the mixed-lens sequence, at least one increment exceeds the previous one:
 \[
 \exists\, n \ge 2:\ \Delta_{n+1} - \Delta_n > 0.
 \]
 Under the null, $G(D_n)$ is concave in $n$ and every such difference is $\le 0$.
 
-\item[H4 \quad Distillation Exceeds Raw Text] At equal token count, distillations predict the held-out set better than excerpts of the read set:
+\entry{H4 \quad Distillation Exceeds Raw Text}
+At equal token count, distillations predict the held-out set better than excerpts of the read set:
 \[
 G(D_n) - G(R_{n\ell}) > 0,
 \]
 where $R_{n\ell}$ is $n\ell$ tokens of contiguous excerpts sampled from $\Ctr$.
 
-\item[H5 \quad Upward Compression] A synthesis $S_{16}$ of length $\ell$, written by the central agent from the 16 distillations alone, retains most of their gain and exceeds a single worker that reads all of $\Ctr$:
+\entry{H5 \quad Upward Compression}
+A synthesis $S_{16}$ of length $\ell$, written by the central agent from the 16 distillations alone, retains most of their gain and exceeds a single worker that reads all of $\Ctr$:
 \[
 G(S_{16}) \ge 0.8\, G(D_{16}), \qquad G(S_{16}) > G(W_{16}),
 \]
 where $W_{16}$ is one distillation of length $\ell$ by one worker given the combined reading budget of the 16 workers.
 
-\item[H6 \quad Central Direction] Distillations assigned by the central agent, from what it has received so far, predict the held-out set better than the same number assigned at random:
+\entry{H6 \quad Central Direction}
+Distillations assigned by the central agent, from what it has received so far, predict the held-out set better than the same number assigned at random:
 \[
-G(D^{\mathrm{dir}}_n) - G(D_n) > 0 \quad \text{for some } n \in \{4, 8, 16\}.
+G(D^{\text{dir}}_n) - G(D_n) > 0 \quad \text{for some } n \in \{4, 8, 16\}.
 \]
-\end{description}
 
 \section{Method}
 
@@ -196,8 +203,8 @@ Same-lens sequence & as above from the same-lens set \\
 Raw $R_{n\ell}$ & $n\ell$ tokens of random contiguous excerpts from $\Ctr$, 10 draws per $n$ \\
 Synthesis $S_{16}$ & top-level synthesis of the 16 mixed distillations, $\ell$ tokens, 10 samples \\
 Single reader $W_{16}$ & one worker reads all four shards with the combined budget, writes $\ell$ tokens, 10 samples \\
-Single reader $W^{\mathrm{long}}$ & one worker reads all four shards in one context with the combined budget, writes $16\ell$ tokens, 10 samples \\
-Directed $D^{\mathrm{dir}}_n$ & the central agent assigns each next worker a shard and a focus (at most 50 words) from the distillations so far; $n \in \{4, 8, 16\}$, 5 runs \\
+Single reader $W^{\text{long}}$ & one worker reads all four shards in one context with the combined budget, writes $16\ell$ tokens, 10 samples \\
+Directed $D^{\text{dir}}_n$ & the central agent assigns each next worker a shard and a focus (at most 50 words) from the distillations so far; $n \in \{4, 8, 16\}$, 5 runs \\
 Foreign & 16 mixed distillations of an unrelated repository; controls for generic effects of long context \\
 \bottomrule
 \end{tabularx}
@@ -232,12 +239,12 @@ Let $g = \overline{G}(\text{single})$, the mean gain of one distillation. Margin
 \toprule
 Hypothesis & Rejected if \\
 \midrule
-H1 & the upper bound of the interval of $G(D_{16}) - G(W^{\mathrm{long}})$ is $\le 0$ \\
+H1 & the upper bound of the interval of $G(D_{16}) - G(W^{\text{long}})$ is $\le 0$ \\
 H2 & the 95\% interval of $\overline{\Syn}_{\text{diff}} - \overline{\Syn}_{\text{same}}$ lies below $0.1\,g$ \\
 H3 & for every $n$, the upper bound of the interval of $\Delta_{n+1} - \Delta_n$ is $\le 0$ \\
 H4 & at $n = 16$, the upper bound of the interval of $G(D_{16}) - G(R_{16\ell})$ is $\le 0$ \\
 H5 & the upper bound of $G(S_{16}) / G(D_{16})$ is below $0.8$, or of $G(S_{16}) - G(W_{16})$ is $\le 0$ \\
-H6 & for every $n \in \{4, 8, 16\}$, the upper bound of the interval of $G(D^{\mathrm{dir}}_n) - G(D_n)$ is $\le 0$ \\
+H6 & for every $n \in \{4, 8, 16\}$, the upper bound of the interval of $G(D^{\text{dir}}_n) - G(D_n)$ is $\le 0$ \\
 \bottomrule
 \end{tabularx}
 \end{center}
