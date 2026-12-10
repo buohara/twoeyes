@@ -21,6 +21,12 @@ def load(path: str | Path) -> dict:
     return cfg
 
 
+def repo_dir(cfg: dict) -> Path:
+    """Clone of the target, shared by every config that names the same URL."""
+    name = cfg["target"]["url"].rstrip("/").rsplit("/", 1)[-1].removesuffix(".git")
+    return Path(cfg["output"].get("work_dir", "work")) / "repos" / name
+
+
 def prepared_dir(cfg: dict, snapshot_sha: str | None = None) -> Path:
     """Directory holding the clone, snapshot, views and tasks for this target."""
     base = Path(cfg["output"].get("work_dir", "work")) / cfg["target"]["name"]

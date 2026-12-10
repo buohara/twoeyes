@@ -1,15 +1,15 @@
-% Design of the experiment. No model has been run yet: there are no results in this draft.
-% Every number reported as a result in later drafts must come from a run in runs/.
+% Experiment proposal. Nothing has been measured under this design: there are no results here.
+% Numbers marked "estimate" are estimates; every other number is a design parameter or was measured
+% on this machine as stated.
 \documentclass[11pt]{article}
 \usepackage[margin=0.95in]{geometry}
-\usepackage{amsmath, amsthm}
+\usepackage{amsmath, amssymb}
 \usepackage{unicode-math}
 \usepackage{booktabs}
 \usepackage{tabularx}
 \usepackage{titlesec}
 \usepackage{caption}
-\usepackage{tikz}
-\usetikzlibrary{arrows.meta, positioning, fit, calc}
+\usepackage{enumitem}
 \usepackage[hidelinks]{hyperref}
 
 \setmainfont{EBGaramond.ttf}[
@@ -22,152 +22,214 @@
 \linespread{0.97}
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{0.55em}
-\titleformat{\section}{\headfont\fontsize{22}{26}\selectfont}{\thesection}{0.7em}{}
-\titleformat{\paragraph}[hang]{\headfont\fontsize{14}{17}\selectfont}{}{0pt}{}
-\titlespacing{\section}{0pt}{1.5em}{0.6em}
-\titlespacing{\paragraph}{0pt}{1.1em}{0.2em}
+\setlist{itemsep=0.15em, topsep=0.3em}
+\setlist[description]{font=\normalfont\itshape}
+\titleformat{\section}{\headfont\fontsize{20}{24}\selectfont}{\thesection}{0.7em}{}
+\titleformat{\subsection}{\headfont\fontsize{15}{18}\selectfont}{\thesubsection}{0.6em}{}
+\titlespacing{\section}{0pt}{1.4em}{0.5em}
+\titlespacing{\subsection}{0pt}{1.0em}{0.3em}
 \captionsetup{labelfont=it, font=small}
 
-\newcommand{\IV}{I_{\mathcal V}}
-\newcommand{\cond}[1]{\MakeUppercase{#1}}
+\newcommand{\Ctr}{C_{\mathrm{tr}}}
+\newcommand{\Cho}{C_{\mathrm{ho}}}
+\newcommand{\Syn}{\mathrm{Syn}}
 
-\title{\headfont\fontsize{26}{30}\selectfont Two Eyes: Do Agents That See Different Parts of a Project Infer More Together?}
+\title{\headfont\fontsize{24}{28}\selectfont Two Eyes: A Proposed Test of Whether Aggregated Multi-Perspective Distillations Reveal Structure in a Corpus}
 \author{Ben O'Hara}
-\date{\headfont\fontsize{16}{20}\selectfont DRAFT --- experiment design, no results yet}
+\date{\headfont\fontsize{14}{18}\selectfont Proposal --- not yet run}
 
 \begin{document}
 \maketitle
 
-\section{The question}
+\section{Question}
 
-Teams of AI agents working on a software project seem to get noticeably better once the project has some size and history. One explanation is mundane: there is more written down, so each agent has more to read. Another is more interesting: agents that each see a different part of the project, and talk, may work out relations between those parts that none of them could work out alone. The first is \emph{distributed knowledge}; the second is \emph{distributed inference}.
+\subsection{Observation}
 
-This note describes an experiment that separates the two. Two agents get complementary, incomplete views of a real repository. They predict the consequences of real changes made to it after the snapshot they see, alone and together. Their joint predictions are compared with those of a single agent given both views at once, with the same token budget.
+A main agent that coordinates many worker agents on a large software project appears to improve sharply after a period of work: it answers questions about the project more accurately and anticipates requests.
 
-\section{What can grow, and what cannot}
+\subsection{Proposed Mechanism}
 
-Let $Z$ be an outcome to predict, and $A$ and $B$ the contents of the two views. The Shannon information $I(Z;A,B)$ is fixed once the views are fixed. Anything two agents compute by talking is a function of $A$ and $B$, and processing cannot add information about $Z$ (the data processing inequality). So in Shannon's sense, interaction can never beat a single agent holding both views, \emph{if} that agent could use everything it holds.
+Each worker reads part of the corpus and returns a description of it from a particular perspective. The main agent's context accumulates these descriptions. The proposal is that descriptions from different perspectives combine: together they expose structure in the corpus that no single description exposes, and that the same amount of raw corpus text does not expose either.
 
-It cannot. A reader with a limited amount of thought extracts only part of what is in front of it. Xu et al.~\cite{xu2020} call the part a given class of reasoners $\mathcal V$ can extract the \emph{usable information} $\IV(Z;X)$. Unlike Shannon information, usable information can grow with computation: a proof does not add information to its axioms, but it makes some of it usable.
+\subsection{Null Explanation}
 
-This turns the question into something measurable. Distributed inference means
+The improvement is accumulation alone. Each added description contributes information about the corpus; contributions overlap, so each one adds less than the one before; perspective and organisation do not matter beyond the information content.
+
+\subsection{Scope}
+
+The test concerns the content of the aggregated context, measured by how well it predicts unseen parts of the corpus. It does not test anticipation of a user's requests, the main agent's behaviour, or effects of repeated interaction between agents.
+
+\section{Definitions}
+
+\begin{description}[leftmargin=1.2em, style=nextline]
+\item[Corpus split.] The files of a repository at a fixed snapshot are partitioned by file into a read set $\Ctr$ and a held-out set $\Cho$. Workers see only $\Ctr$.
+
+\item[Reference model.] A fixed open-weight language model $M$, used only for measurement. It does not generate any text in the experiment. For a context $X$, the code length of the held-out set is
 \[
-\IV(Z; A \leftrightarrow B) \;>\; \IV(Z; A,B),
+L(X) = -\log_2 p_M(\Cho \mid X),
 \]
-where the left side is what two agents extract from their views by talking, and the right side is what one agent extracts with both views in hand and the same budget. Distributed knowledge alone predicts that the two sides are equal, or that the single agent wins, since it loses nothing in translation.
+computed over held-out tokens only.
 
-\section{Setup}
+\item[Distillation.] A text $d$ of exactly $\ell$ tokens written by a worker after reading one shard of $\Ctr$ through one lens. A lens is a fixed instruction specifying the perspective (Section~\ref{sec:workers}).
 
-\paragraph{The repository.} A mature open-source project with a test suite and a long, active history. The baseline uses Click, a Python command-line library (about 150 files at the snapshot). The snapshot is the last commit before 1 July 2026, after the training cutoff of the model used, so the changes used as ground truth cannot have been seen in training.
+\item[Gain.] For a set of texts $D$ placed in the context,
+\[
+G(D) = \frac{L(\varnothing) - L(D)}{|\Cho|} \quad \text{bits per held-out token.}
+\]
+$G$ is the reduction in log-perplexity of $M$ on the held-out set. It estimates the information in $D$ about $\Cho$ that $M$ can use~\cite{xu2020, deletang2024}.
 
-\paragraph{The views.} The snapshot is split into two views that overlap as little as a real codebase allows (Table~\ref{tab:views}). Agent A sees the architecture; agent B sees the implementation and its history. Each reads its view through three tools (list, read, search) that cannot reach outside it.
+\item[Increment.] For an ordered sequence of distillations with prefixes $D_n = (d_1, \dots, d_n)$,
+\[
+\Delta_n = G(D_n) - G(D_{n-1}), \qquad G(D_0) = 0.
+\]
 
-\begin{table}[h]
-\centering\small
-\begin{tabularx}{\textwidth}{lXX}
-\toprule
- & \textbf{A: architecture} & \textbf{B: implementation} \\
-\midrule
-Documentation & all & none \\
-Source code & imports, signatures, docstrings; bodies replaced by \texttt{...} & full bodies, docstrings and comments removed \\
-Tests & names only (file index) & all, with test data \\
-History & none & commit log before the snapshot, with files touched \\
-Derived & file index, internal import graph & none \\
-Configuration & all & all \\
-\bottomrule
-\end{tabularx}
-\caption{The two views. The single agent in condition \cond{ab} sees the full snapshot plus the index, import graph and history. A second partition (each agent gets one half of the code, in full) is available as a control.}
-\label{tab:views}
-\end{table}
+\item[Pairwise synergy.]
+\[
+\Syn(d_i, d_j) = G(\{d_i, d_j\}) - G(d_i) - G(d_j).
+\]
+This is the negative of the interaction information~\cite{mcgill1954} as measured by $M$. Redundancy makes it negative; information present only in the pair makes it positive. A positive value means synergy exceeds redundancy~\cite{williams2010}.
+\end{description}
 
-The overlap is not zero: signatures are visible in both, and so is the configuration. The measurements below report how redundant the two views turn out to be in practice.
+\section{Hypotheses}
 
-\paragraph{The tasks.} Each task is a real change made to the repository after the snapshot: a merged pull request or a single commit. The agents see its title and its diff to one source file, the \emph{seed}, and give probabilities for statements about the rest of the change:
+Each hypothesis is stated with the prediction that would support it. The null explanation predicts the opposite in every case.
+
+\begin{description}[leftmargin=1.2em, style=nextline]
+\item[H1. Cross-Perspective Synergy.] Pairs of distillations of the same shard from different lenses have higher mean synergy than pairs from the same lens:
+\[
+\overline{\Syn}_{\text{diff}} - \overline{\Syn}_{\text{same}} > 0.
+\]
+
+\item[H2. Increasing Returns.] For the mixed-lens sequence, at least one increment exceeds the previous one:
+\[
+\exists\, n \ge 2:\ \Delta_{n+1} - \Delta_n > 0.
+\]
+Under the null, $G(D_n)$ is concave in $n$ and every such difference is $\le 0$.
+
+\item[H3. Distillation Exceeds Raw Text.] At equal token count, distillations predict the held-out set better than excerpts of the read set:
+\[
+G(D_n) - G(R_{n\ell}) > 0,
+\]
+where $R_{n\ell}$ is $n\ell$ tokens of contiguous excerpts sampled from $\Ctr$.
+
+\item[H4. Upward Compression.] A synthesis $S_{16}$ of length $\ell$, written by a top-level agent that reads only the 16 distillations, retains most of their gain and exceeds a single worker that reads all of $\Ctr$:
+\[
+G(S_{16}) \ge 0.8\, G(D_{16}), \qquad G(S_{16}) > G(W_{16}),
+\]
+where $W_{16}$ is one distillation of length $\ell$ by one worker given the combined reading budget of the 16 workers.
+\end{description}
+
+\section{Method}
+
+\subsection{Corpus and Split}
+
 \begin{itemize}
-\item ``The same change also modifies \texttt{path}'', for eight files that existed at the snapshot: some that the change really touched and some it did not (distractors drawn half from near the seed or the tests, half from elsewhere);
-\item ``The change modifies or adds at least one test file.''
+\item Repository: sqlglot (\texttt{github.com/tobymao/sqlglot}) at the last commit on the main branch before 2026-07-01. At that snapshot it has 352 files, of which 184 are non-test Python source files totalling 2.7\,MB. The snapshot postdates the training cutoff of the worker model.
+\item Split: files are assigned to $\Cho$ at random, stratified by top-level directory, until $\Cho$ holds about 50{,}000 tokens of $M$'s tokenizer. All remaining files form $\Ctr$. The split is fixed by a recorded seed.
+\item $\Ctr$ is cut into four shards along directory boundaries, balanced by token count.
 \end{itemize}
-The baseline has 20 tasks, 180 statements, 54 of them true. Knowing which other files a change must touch is a fair test of a model of a codebase: it needs the dependency structure (visible to A), the way things are actually implemented and tested (visible to B), and the project's habits (visible in B's history). Co-change prediction has a long history in software engineering~\cite{zimmermann2005}, which gives a baseline to compare against.
 
-\section{Conditions}
+\subsection{Workers and Distillations}
+\label{sec:workers}
+
+\begin{itemize}
+\item Model: Claude Haiku 5.5, identical settings for every call.
+\item Lenses: (1) structure: components, dependencies, interfaces; (2) behaviour: what the code does, algorithms, edge cases; (3) tests: what is tested and how, test conventions; (4) history: the commit log of the read set up to the snapshot, and the recurring kinds of change. A fifth, general lens (``describe this code'') is used for the same-lens control.
+\item Each worker reads one shard with read-only tools and writes a distillation of exactly $\ell = 1000$ tokens, measured with $M$'s tokenizer and truncated or rejected and regenerated if outside $\pm 2\%$.
+\item Mixed set: 4 lenses $\times$ 4 shards = 16 distillations.
+\item Same-lens set: the general lens, 4 independent samples per shard = 16 distillations.
+\item Workers never see $\Cho$, the file list of $\Cho$, or any distillation by another worker.
+\end{itemize}
+
+\subsection{Conditions}
 
 \begin{center}\small
 \begin{tabularx}{\textwidth}{lX}
 \toprule
-\cond{a} & Agent A studies its view and writes notes, then predicts each task alone. \\
-\cond{b} & The same for agent B. \\
-\cond{pool} & The independent predictions of A and B averaged in log-odds. No further inference: the information sets are combined but nothing is inferred jointly. \\
-\cond{a+b} & Starting from the independent results: A and B exchange notes, check each other's claims in their own views, record concepts that connect the two views, and answer each other's questions. Then, for each task, two rounds of revision, each agent seeing the other's probabilities and reasons. The joint prediction is the log-odds mean of the final answers. \\
-\cond{ab} & One agent with the full view and no partner. It gets, phase by phase, the number of tokens that \cond{a+b} actually used, including the independent phases. \\
+Condition & Context given to $M$ before the held-out text \\
+\midrule
+Empty & nothing; gives $L(\varnothing)$ \\
+Single & one distillation, each of the 32 \\
+Pair, different lens & two distillations of the same shard from different lenses; all 24 pairs \\
+Pair, same lens & two general-lens samples of the same shard; all 24 pairs \\
+Mixed sequence $D_n$ & $n \in \{1, 2, 4, 8, 16\}$ mixed-set distillations, 10 random orderings \\
+Same-lens sequence & as above from the same-lens set \\
+Raw $R_{n\ell}$ & $n\ell$ tokens of random contiguous excerpts from $\Ctr$, 10 draws per $n$ \\
+Synthesis $S_{16}$ & top-level synthesis of the 16 mixed distillations, $\ell$ tokens, 10 samples \\
+Single reader $W_{16}$ & one worker reads all four shards with the combined budget, writes $\ell$ tokens, 10 samples \\
+Foreign & 16 mixed distillations of an unrelated repository; controls for generic effects of long context \\
 \bottomrule
 \end{tabularx}
 \end{center}
 
-All conditions use the same model (Claude Opus 5.5) at the same settings, and the same tasks. The independent predictions of A and B are recorded before either agent sees the other's work, and every prediction file is hashed before any outcome is read.
+All gains are reported net of the foreign condition at equal length where the comparison involves different context lengths.
 
-\begin{figure}[h]
-\centering
-\begin{tikzpicture}[node distance=7mm and 10mm, box/.style={draw, rounded corners=2pt, inner sep=4pt, font=\small, align=center}, >={Stealth[length=2mm]}]
-\node[box] (sa) {study A};
-\node[box, below=of sa] (sb) {study B};
-\node[box, right=of sa] (pa) {predict A};
-\node[box, right=of sb] (pb) {predict B};
-\node[box, right=14mm of $(pa)!0.5!(pb)$] (ex) {exchange notes,\\ questions, answers};
-\node[box, right=of ex] (rv) {revise $\times 2$\\ per task};
-\node[box, right=of rv] (j) {joint};
-\node[box, below=10mm of pb] (sab) {study AB};
-\node[box, right=of sab] (pab) {predict AB};
-\draw[->] (sa) -- (pa); \draw[->] (sb) -- (pb);
-\draw[->] (pa) -- (ex); \draw[->] (pb) -- (ex);
-\draw[->] (ex) -- (rv); \draw[->] (rv) -- (j);
-\draw[->] (sab) -- (pab);
-\draw[->, dashed] (j.south) |- node[pos=0.75, above, font=\footnotesize] {token budget} (pab.east);
-\end{tikzpicture}
-\caption{Order of a run. \cond{pool} averages the outputs of the two \emph{predict} steps. \cond{ab} runs last so that its budget can match what \cond{a+b} spent.}
-\end{figure}
+\subsection{Measurement}
 
-\section{Measures}
-
-For predictions $p_i$ of outcomes $z_i \in \{0,1\}$, let $\ell(p,z) = -\log_2$ of the probability given to what happened, with $p$ clipped to $[0.01, 0.99]$. The usable information a condition $X$ extracts is estimated by how much better it does than the base rate $b$ of each kind of statement:
-\[
-\hat I_X = \frac1n \sum_i \bigl[\ell(b, z_i) - \ell(p_i, z_i)\bigr] \quad\text{bits per statement.}
-\]
-Accuracy and the Brier score $\frac1n\sum (p_i - z_i)^2$ are reported alongside.
-
-From these come the synergy of the original design and two comparisons that isolate interaction:
-\begin{align*}
-S_{\text{team}} &= \hat I_{A+B} - \hat I_A - \hat I_B, &
-D_{\text{int}} &= \hat I_{A+B} - \hat I_{AB}, &
-D_{\text{pool}} &= \hat I_{A+B} - \hat I_{\text{pool}}.
-\end{align*}
-$S_{\text{team}}$ has a known weakness. It is the negative of the co-information~\cite{mcgill1954}, which mixes two things: redundancy, when both views carry the same information (making $S$ negative), and synergy, when information appears only in the combination (making $S$ positive). A positive $S$ means synergy outweighs redundancy, not that redundancy is absent; separating them requires a partial information decomposition~\cite{williams2010}. Estimates make this worse: if the individual agents do worse than the base rate ($\hat I < 0$), $S$ is positive even when nothing was gained. The comparisons that answer the question are therefore $D_{\text{int}}$ (does talking beat holding everything in one head?) and $D_{\text{pool}}$ (does talking beat mechanically combining the answers?).
-
-The statements within a task are not independent, so all intervals come from resampling whole tasks. The complementarity of the two views is reported as how often exactly one of A and B is right, and as the correlation of their log-odds.
-
-Concepts recorded in the exchange are kept for the longitudinal runs, where the question is whether they help on new tasks.
-
-\section{What would count}
-
-The hypothesis is supported if $D_{\text{int}} > 0$ and $D_{\text{pool}} > 0$, with intervals excluding zero, at matched budget. It is contradicted if \cond{ab} matches or beats \cond{a+b}: then the gains of a team come from what is written down, not from the conversation.
-
-A positive result would still leave three explanations to tell apart, each with its own control:
 \begin{itemize}
-\item \emph{Structure, not partners.} Studying two halves separately may help one agent just as much. Control: one agent studies view A, then view B, with separate notes.
-\item \emph{Diversity, not complementarity.} Two independent samples of the same reasoning may beat one, whatever they see. Control: two agents with the same full view (\cond{ab+ab}).
-\item \emph{Dilution.} The single agent may do worse because a full view is more to read in the same budget. The second partition, by halves of the code rather than by role, varies this.
+\item Reference model: an open-weight base (not instruction-tuned) model of 1--3B parameters with a context window of at least 32{,}000 tokens. A second model from a different family repeats every measurement.
+\item The held-out set is split into chunks of 2{,}048 tokens at file boundaries where possible. Each chunk is scored with the condition's context as a prefix; only held-out tokens contribute to $L$.
+\item The prefix is encoded once per condition and its key-value cache is reused across chunks.
+\item The order in which texts appear in the prefix is randomised as specified per condition; results are averaged over orderings.
 \end{itemize}
 
-\section{After the baseline}
+\subsection{Statistics}
 
-The longitudinal part repeats the run on later snapshots (weeks 2, 4 and 8, counting the baseline as week 1), keeping the notes and concepts of earlier rounds and testing only on changes made after each new snapshot. The prediction of the hypothesis is that $D_{\text{int}}$ grows from round to round, and that concepts formed in one round are used, and are right, on the tasks of the next.
+\begin{itemize}
+\item Uncertainty: 95\% percentile intervals from 2{,}000 bootstrap resamples of held-out files (resampled as clusters), crossed with resampling of orderings or samples within a condition.
+\item Comparisons are paired: every condition is scored on the same held-out chunks.
+\item All thresholds in Section~\ref{sec:falsification} are fixed before any measurement and recorded with the split seed.
+\end{itemize}
 
-\paragraph{Status.} The harness is written and tested end to end with an offline stand-in for the model, on a toy repository and on the Click snapshot (20 tasks, 180 statements). No model has been run; there are no results yet.
+\section{Falsification Criteria}
+\label{sec:falsification}
+
+Let $g = \overline{G}(\text{single})$, the mean gain of one distillation. Margins are stated relative to $g$.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{lX}
+\toprule
+Hypothesis & Rejected if \\
+\midrule
+H1 & the 95\% interval of $\overline{\Syn}_{\text{diff}} - \overline{\Syn}_{\text{same}}$ lies below $0.1\,g$ \\
+H2 & for every $n$, the upper bound of the interval of $\Delta_{n+1} - \Delta_n$ is $\le 0$ \\
+H3 & at $n = 16$, the upper bound of the interval of $G(D_{16}) - G(R_{16\ell})$ is $\le 0$ \\
+H4 & the upper bound of $G(S_{16}) / G(D_{16})$ is below $0.8$, or of $G(S_{16}) - G(W_{16})$ is $\le 0$ \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Verdicts}
+
+\begin{itemize}
+\item Mechanism rejected: H1, H2 and H3 are all rejected under both reference models.
+\item Mechanism supported: H1 and H3 hold under both reference models; H2 holding in addition supports the observed sharp improvement.
+\item Mixed outcomes are reported as such, hypothesis by hypothesis, without a combined verdict.
+\item A rejection under one reference model and not the other is reported as conditional on the model.
+\end{itemize}
+
+\section{Compute and Cost}
+
+\begin{itemize}
+\item Distillations: about 100 worker and synthesis calls on Claude Haiku 5.5. Estimate: under \$2.
+\item Measurement: about 250 conditions, each scoring 50{,}000 held-out tokens with a prefix of up to 16{,}000 tokens; about 15 million tokens per reference model (estimate).
+\item Hardware: measured on this machine (8 CPU cores, 15\,GB memory, no GPU), a 1.8B model scores 27 tokens per second and runs out of memory at 8{,}000 tokens of context under a 7\,GB limit. The measurement therefore requires a GPU. On a single 16\,GB GPU it is estimated at 1--2 hours per reference model.
+\end{itemize}
+
+\section{Limitations}
+
+\begin{itemize}
+\item $G$ measures structure that $M$ can use, not structure present in the text. A negative result is conditional on the reference models; a positive result shows usable structure was surfaced.
+\item One repository, one worker model, one distillation length. A positive result motivates repetition across repositories and lengths; it does not establish generality.
+\item The experiment measures the aggregated context, not the main agent's use of it. A gain in $G$ is necessary for the proposed mechanism to explain the observation, not sufficient.
+\item Exact-length constraints on distillations may alter their content; the constraint is applied identically to every condition.
+\end{itemize}
 
 \begin{thebibliography}{9}\small
 \bibitem{xu2020} Y.~Xu, S.~Zhao, J.~Song, R.~Stewart, S.~Ermon. A theory of usable information under computational constraints. \emph{ICLR}, 2020.
+\bibitem{deletang2024} G.~Delétang et al. Language modeling is compression. \emph{ICLR}, 2024.
 \bibitem{mcgill1954} W.~J.~McGill. Multivariate information transmission. \emph{Psychometrika} 19:97--116, 1954.
 \bibitem{williams2010} P.~L.~Williams, R.~D.~Beer. Nonnegative decomposition of multivariate information. arXiv:1004.2515, 2010.
-\bibitem{zimmermann2005} T.~Zimmermann, P.~Weissgerber, S.~Diehl, A.~Zeller. Mining version histories to guide software changes. \emph{IEEE Trans.\ Software Engineering} 31(6):429--445, 2005.
 \end{thebibliography}
 
 \end{document}

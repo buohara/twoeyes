@@ -22,7 +22,7 @@ ALL_CONDITIONS = ["A", "B", "A+B", "AB"]
 def cmd_prepare(args) -> Path:
     cfg = C.load(args.config)
     t = cfg["target"]
-    clone = C.prepared_dir(cfg) / "repo"
+    clone = C.repo_dir(cfg)
     print(f"clone {t['url']} -> {clone}")
     R.clone(t["url"], clone)
     ref = t.get("ref") or R.default_ref(clone)

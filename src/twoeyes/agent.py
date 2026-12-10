@@ -145,6 +145,7 @@ class Usage:
     cache_read: int = 0
     output: int = 0
     tool_calls: int = 0
+    compactions: int = 0
 
     @property
     def processed(self) -> int:
@@ -158,7 +159,7 @@ class Usage:
         self.output += getattr(u, "output_tokens", 0) or 0
 
     def __iadd__(self, other: "Usage") -> "Usage":
-        for k in ("requests", "input", "cache_write", "cache_read", "output", "tool_calls"):
+        for k in ("requests", "input", "cache_write", "cache_read", "output", "tool_calls", "compactions"):
             setattr(self, k, getattr(self, k) + getattr(other, k))
         return self
 
@@ -186,19 +187,37 @@ def _dump(block) -> dict:
     return dict(vars(block))
 
 
+MEMORY_NOTE = ("Your working memory is full and is about to be cleared. Write down everything from this "
+               "step that you will need to finish it: what you have found, with file names and details, "
+               "what you still mean to check, and your current answers if you have any. After this, you "
+               "will see only the original request and these notes. Keep them under about 1,500 words.")
+
+MEMORY_SCHEMA = {
+    "type": "object",
+    "properties": {"working_notes": {"type": "string"}},
+    "required": ["working_notes"],
+    "additionalProperties": False,
+}
+
 BUDGET_NOTE = ("Your budget for this step is used up. Do not call any more tools: give your final "
                "answer now, in the required JSON format, from what you have learned.")
 
 
 async def session(backend, view: View, model: dict, system: str, prompt: str, schema: dict,
-                  max_turns: int, max_tokens_budget: int, log: Path | None = None) -> tuple[dict, Usage]:
-    """Run one tool loop until the agent answers in `schema`. Returns (parsed answer, usage)."""
+                  max_turns: int, max_tokens_budget: int, log: Path | None = None,
+                  context_cap: int = 0) -> tuple[dict, Usage]:
+    """Run one tool loop until the agent answers in `schema`. Returns (parsed answer, usage).
+
+    context_cap > 0 limits the agent's working memory: once its conversation exceeds that many
+    tokens, it writes working notes and the conversation restarts from the request plus the notes.
+    """
     usage = Usage()
     messages: list[dict] = [{"role": "user", "content": prompt}]
     logf = log.open("a") if log else None
     try:
+        last = 0  # tokens processed by the previous request; the next one is at least as large
         for turn in range(max_turns + 1):
-            final = turn == max_turns or usage.processed >= max_tokens_budget
+            final = turn == max_turns or usage.processed + last >= max_tokens_budget
             kwargs = dict(
                 model=model["name"], max_tokens=model.get("max_tokens", 32000), system=system,
                 messages=messages, tools=TOOLS, cache_control={"type": "ephemeral"},
@@ -208,7 +227,9 @@ async def session(backend, view: View, model: dict, system: str, prompt: str, sc
             if final:
                 kwargs["tool_choice"] = {"type": "none"}
             resp = await backend.create(**kwargs)
+            before = usage.processed
             usage.add_response(resp.usage)
+            last = usage.processed - before  # = the conversation's current size in tokens
             if logf:
                 logf.write(json.dumps({"turn": turn, "stop_reason": resp.stop_reason,
                                        "usage": _dump(resp.usage),
@@ -220,7 +241,8 @@ async def session(backend, view: View, model: dict, system: str, prompt: str, sc
             messages.append({"role": "assistant", "content": resp.content})
             tool_uses = [b for b in resp.content if getattr(b, "type", None) == "tool_use"]
             if tool_uses:
-                over = turn + 1 >= max_turns or usage.processed >= max_tokens_budget
+                # Leave room for the final answer: stop once one more request would cross the budget.
+                over = turn + 1 >= max_turns or usage.processed + 2 * last >= max_tokens_budget
                 results = []
                 for b in tool_uses:
                     usage.tool_calls += 1
@@ -236,6 +258,18 @@ async def session(backend, view: View, model: dict, system: str, prompt: str, sc
                 if over:
                     results.append({"type": "text", "text": BUDGET_NOTE})
                 messages.append({"role": "user", "content": results})
+                if context_cap and not over and last >= context_cap:
+                    messages[-1]["content"].append({"type": "text", "text": MEMORY_NOTE})
+                    notes, used = await _write_notes(backend, model, system, messages)
+                    usage += used
+                    usage.compactions += 1
+                    if logf:
+                        logf.write(json.dumps({"turn": turn, "compaction": usage.compactions,
+                                               "working_notes": notes}) + "\n")
+                    messages = [{"role": "user", "content": (
+                        f"{prompt}\n\nWORKING NOTES FROM YOUR EARLIER WORK ON THIS REQUEST "
+                        f"(your memory was cleared {usage.compactions} time(s); the notes are all you kept):\n{notes}")}]
+                    last = 0
                 continue
             text = "".join(getattr(b, "text", "") for b in resp.content if getattr(b, "type", None) == "text")
             try:
@@ -248,3 +282,19 @@ async def session(backend, view: View, model: dict, system: str, prompt: str, sc
     finally:
         if logf:
             logf.close()
+
+
+async def _write_notes(backend, model: dict, system: str, messages: list) -> tuple[str, Usage]:
+    """Ask the agent to write its working notes before its memory is cleared."""
+    used = Usage()
+    resp = await backend.create(
+        model=model["name"], max_tokens=model.get("max_tokens", 32000), system=system, messages=messages,
+        tools=TOOLS, tool_choice={"type": "none"}, cache_control={"type": "ephemeral"},
+        output_config={"effort": model.get("effort", "high"),
+                       "format": {"type": "json_schema", "schema": MEMORY_SCHEMA}})
+    used.add_response(resp.usage)
+    text = "".join(getattr(b, "text", "") for b in resp.content if getattr(b, "type", None) == "text")
+    try:
+        return str(json.loads(text)["working_notes"]), used
+    except (json.JSONDecodeError, KeyError, TypeError):
+        return text, used

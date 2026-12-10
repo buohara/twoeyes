@@ -1,0 +1,50 @@
+# Same as sqlglot-capped.toml without the memory cap.
+
+[target]
+# A mature repository with a test suite. The model must not have seen the commits that
+# become ground truth, so the snapshot should fall after the model's training cutoff.
+name = "sqlglot"
+url = "https://github.com/tobymao/sqlglot"
+ref = ""                      # branch to follow; empty = the remote's default branch
+snapshot_date = "2026-07-01"  # snapshot = last first-parent commit before this date
+horizon_days = 150            # tasks come from first-parent commits in this window after the snapshot
+model_cutoff = "2026-06-30"   # warn if the snapshot is earlier than this
+history_commits = 300         # commits before the snapshot shown in view B's history log
+
+[tasks]
+n_tasks = 40
+max_files_per_change = 15     # skip sweeping changes (mass renames, formatting)
+candidates_per_task = 8       # files asked about per task (true co-changes + distractors)
+max_diff_lines = 300          # lines of the seed file's diff shown in the task
+seed = 7
+
+[partition]
+scheme = "role"               # role: A = architecture, B = implementation; area: two halves of the code
+
+[model]
+name = "claude-haiku-5-5"
+effort = "high"
+max_tokens = 32000
+# $ per million tokens, for cost reporting
+price_input = 0.10            # prompts up to 100K tokens; $0.50 beyond (not modelled, so cost is a lower bound)
+price_output = 0.50
+price_cache_write = 0.125
+price_cache_read = 0.01
+
+[budget]
+# "tokens" counts every token processed: input (cached or not) plus output, summed over requests.
+study_turns = 40
+study_tokens = 1_500_000
+exchange_turns = 12
+exchange_tokens = 400_000
+predict_turns = 8
+predict_tokens = 250_000
+rounds = 2                    # A+B: rounds of revision after the independent predictions
+concurrency = 6
+context_cap = 0
+# AB (single agent, both views) gets the token budget A+B actually used, phase by phase.
+match_ab_to_team = true
+
+[output]
+work_dir = "work"
+runs_dir = "runs"

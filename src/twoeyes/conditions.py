@@ -195,7 +195,8 @@ class Runner:
         async with self.sem:
             try:
                 answer, usage = await session(self.backend, self.views[view], self.model, system, prompt,
-                                              schema, turns, tokens, log)
+                                              schema, turns, tokens, log,
+                                              context_cap=self.budget.get("context_cap", 0))
             except AgentError as e:
                 self.failures.append({"condition": condition, "phase": phase, "name": name, "error": str(e)})
                 print(f"  ! {condition} {phase} {name}: {e}")

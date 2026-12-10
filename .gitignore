@@ -6,8 +6,8 @@ __pycache__/
 # Clones, snapshots and views of the target repository (rebuilt by `twoeyes prepare`)
 work/
 
-# Full agent transcripts are large; predictions, usage and scores are kept.
-runs/*/transcripts/
+# Run outputs stay local.
+runs/
 
 # LaTeX build files
 docs/paper/*.aux

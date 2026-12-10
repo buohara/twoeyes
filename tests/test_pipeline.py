@@ -180,3 +180,16 @@ def test_mock_run_end_to_end(tmp_path, cfg_file):
     f.write_text(f.read_text().replace('"p": 0', '"p": 1', 1) + "\n")
     with pytest.raises(SystemExit):
         cli.cmd_score(type("A", (), {"run": str(run), "boot": 50}))
+
+
+def test_context_cap_clears_memory(tmp_path, cfg_file):
+    text = cfg_file.read_text().replace("concurrency = 2", "concurrency = 2\ncontext_cap = 300")
+    text = text.replace("study_turns = 3", "study_turns = 6")
+    cfg_file.write_text(text)
+    cli.cmd_prepare(type("A", (), {"config": str(cfg_file)}))
+    run = cli.cmd_run(type("A", (), {"config": str(cfg_file), "prepared": None, "conditions": "A,B", "mock": True}))
+    manifest = json.loads((run / "manifest.json").read_text())
+    assert not manifest["failures"]
+    assert manifest["usage"]["A/study"]["compactions"] >= 1
+    log = (run / "transcripts" / "A" / "study-A.jsonl").read_text()
+    assert "working_notes" in log
