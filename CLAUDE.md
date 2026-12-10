@@ -2,7 +2,7 @@
 
 Proposal: do distillations of a corpus from different perspectives, aggregated, expose structure
 that single distillations and raw text do not? See [README.md](README.md) and
-[docs/paper/twoeyes.tex](docs/paper/twoeyes.tex). The code in `src/twoeyes/` is the harness from an
+[docs/paper/contextual-triangulation.tex](docs/paper/contextual-triangulation.tex). The code in `src/twoeyes/` is the harness from an
 earlier two-view design; the proposal reuses parts of it.
 
 ## Commands

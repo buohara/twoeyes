@@ -4,7 +4,7 @@
 
 Proposal for an experiment: can several agents, each holding a disjoint and smaller view of a corpus, extract structure from it and aggregate that structure upward to a central agent more efficiently than a single agent holding the corpus in one large context?
 
-The proposal is [docs/paper/twoeyes.pdf](docs/paper/twoeyes.pdf) (source: [twoeyes.tex](docs/paper/twoeyes.tex)). It defines the measure, six hypotheses, the method, and the results that would reject each hypothesis. It has not been run.
+The proposal is [docs/paper/contextual-triangulation.pdf](docs/paper/contextual-triangulation.pdf) (source: [contextual-triangulation.tex](docs/paper/contextual-triangulation.tex)). It defines the measure, six hypotheses, the method, and the results that would reject each hypothesis. It has not been run.
 
 ## Measure
 

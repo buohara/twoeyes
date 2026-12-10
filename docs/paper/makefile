@@ -1,6 +1,6 @@
 all:
-	lualatex twoeyes.tex
-	lualatex twoeyes.tex
+	lualatex contextual-triangulation.tex
+	lualatex contextual-triangulation.tex
 
 clean:
-	rm -f twoeyes.aux twoeyes.log twoeyes.out
+	rm -f contextual-triangulation.aux contextual-triangulation.log contextual-triangulation.out
