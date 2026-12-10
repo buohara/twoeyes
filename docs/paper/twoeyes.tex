@@ -1,0 +1,173 @@
+% Design of the experiment. No model has been run yet: there are no results in this draft.
+% Every number reported as a result in later drafts must come from a run in runs/.
+\documentclass[11pt]{article}
+\usepackage[margin=0.95in]{geometry}
+\usepackage{amsmath, amsthm}
+\usepackage{unicode-math}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{titlesec}
+\usepackage{caption}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, fit, calc}
+\usepackage[hidelinks]{hyperref}
+
+\setmainfont{EBGaramond.ttf}[
+  Path=./fonts/, ItalicFont=EBGaramond-Italic.ttf,
+  BoldFont=EBGaramond.ttf, BoldItalicFont=EBGaramond-Italic.ttf,
+  Numbers={Lining,Proportional}, Ligatures=TeX]
+\setmathfont{Garamond-Math.otf}[Path=./fonts/, StylisticSet={7,9}]
+\newfontfamily\headfont{CormorantGaramond.ttf}[Path=./fonts/, Numbers=Lining, LetterSpace=2, Ligatures=TeX]
+
+\linespread{0.97}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.55em}
+\titleformat{\section}{\headfont\fontsize{22}{26}\selectfont}{\thesection}{0.7em}{}
+\titleformat{\paragraph}[hang]{\headfont\fontsize{14}{17}\selectfont}{}{0pt}{}
+\titlespacing{\section}{0pt}{1.5em}{0.6em}
+\titlespacing{\paragraph}{0pt}{1.1em}{0.2em}
+\captionsetup{labelfont=it, font=small}
+
+\newcommand{\IV}{I_{\mathcal V}}
+\newcommand{\cond}[1]{\MakeUppercase{#1}}
+
+\title{\headfont\fontsize{26}{30}\selectfont Two Eyes: Do Agents That See Different Parts of a Project Infer More Together?}
+\author{Ben O'Hara}
+\date{\headfont\fontsize{16}{20}\selectfont DRAFT --- experiment design, no results yet}
+
+\begin{document}
+\maketitle
+
+\section{The question}
+
+Teams of AI agents working on a software project seem to get noticeably better once the project has some size and history. One explanation is mundane: there is more written down, so each agent has more to read. Another is more interesting: agents that each see a different part of the project, and talk, may work out relations between those parts that none of them could work out alone. The first is \emph{distributed knowledge}; the second is \emph{distributed inference}.
+
+This note describes an experiment that separates the two. Two agents get complementary, incomplete views of a real repository. They predict the consequences of real changes made to it after the snapshot they see, alone and together. Their joint predictions are compared with those of a single agent given both views at once, with the same token budget.
+
+\section{What can grow, and what cannot}
+
+Let $Z$ be an outcome to predict, and $A$ and $B$ the contents of the two views. The Shannon information $I(Z;A,B)$ is fixed once the views are fixed. Anything two agents compute by talking is a function of $A$ and $B$, and processing cannot add information about $Z$ (the data processing inequality). So in Shannon's sense, interaction can never beat a single agent holding both views, \emph{if} that agent could use everything it holds.
+
+It cannot. A reader with a limited amount of thought extracts only part of what is in front of it. Xu et al.~\cite{xu2020} call the part a given class of reasoners $\mathcal V$ can extract the \emph{usable information} $\IV(Z;X)$. Unlike Shannon information, usable information can grow with computation: a proof does not add information to its axioms, but it makes some of it usable.
+
+This turns the question into something measurable. Distributed inference means
+\[
+\IV(Z; A \leftrightarrow B) \;>\; \IV(Z; A,B),
+\]
+where the left side is what two agents extract from their views by talking, and the right side is what one agent extracts with both views in hand and the same budget. Distributed knowledge alone predicts that the two sides are equal, or that the single agent wins, since it loses nothing in translation.
+
+\section{Setup}
+
+\paragraph{The repository.} A mature open-source project with a test suite and a long, active history. The baseline uses Click, a Python command-line library (about 150 files at the snapshot). The snapshot is the last commit before 1 July 2026, after the training cutoff of the model used, so the changes used as ground truth cannot have been seen in training.
+
+\paragraph{The views.} The snapshot is split into two views that overlap as little as a real codebase allows (Table~\ref{tab:views}). Agent A sees the architecture; agent B sees the implementation and its history. Each reads its view through three tools (list, read, search) that cannot reach outside it.
+
+\begin{table}[h]
+\centering\small
+\begin{tabularx}{\textwidth}{lXX}
+\toprule
+ & \textbf{A: architecture} & \textbf{B: implementation} \\
+\midrule
+Documentation & all & none \\
+Source code & imports, signatures, docstrings; bodies replaced by \texttt{...} & full bodies, docstrings and comments removed \\
+Tests & names only (file index) & all, with test data \\
+History & none & commit log before the snapshot, with files touched \\
+Derived & file index, internal import graph & none \\
+Configuration & all & all \\
+\bottomrule
+\end{tabularx}
+\caption{The two views. The single agent in condition \cond{ab} sees the full snapshot plus the index, import graph and history. A second partition (each agent gets one half of the code, in full) is available as a control.}
+\label{tab:views}
+\end{table}
+
+The overlap is not zero: signatures are visible in both, and so is the configuration. The measurements below report how redundant the two views turn out to be in practice.
+
+\paragraph{The tasks.} Each task is a real change made to the repository after the snapshot: a merged pull request or a single commit. The agents see its title and its diff to one source file, the \emph{seed}, and give probabilities for statements about the rest of the change:
+\begin{itemize}
+\item ``The same change also modifies \texttt{path}'', for eight files that existed at the snapshot: some that the change really touched and some it did not (distractors drawn half from near the seed or the tests, half from elsewhere);
+\item ``The change modifies or adds at least one test file.''
+\end{itemize}
+The baseline has 20 tasks, 180 statements, 54 of them true. Knowing which other files a change must touch is a fair test of a model of a codebase: it needs the dependency structure (visible to A), the way things are actually implemented and tested (visible to B), and the project's habits (visible in B's history). Co-change prediction has a long history in software engineering~\cite{zimmermann2005}, which gives a baseline to compare against.
+
+\section{Conditions}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{lX}
+\toprule
+\cond{a} & Agent A studies its view and writes notes, then predicts each task alone. \\
+\cond{b} & The same for agent B. \\
+\cond{pool} & The independent predictions of A and B averaged in log-odds. No further inference: the information sets are combined but nothing is inferred jointly. \\
+\cond{a+b} & Starting from the independent results: A and B exchange notes, check each other's claims in their own views, record concepts that connect the two views, and answer each other's questions. Then, for each task, two rounds of revision, each agent seeing the other's probabilities and reasons. The joint prediction is the log-odds mean of the final answers. \\
+\cond{ab} & One agent with the full view and no partner. It gets, phase by phase, the number of tokens that \cond{a+b} actually used, including the independent phases. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+All conditions use the same model (Claude Opus 5.5) at the same settings, and the same tasks. The independent predictions of A and B are recorded before either agent sees the other's work, and every prediction file is hashed before any outcome is read.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[node distance=7mm and 10mm, box/.style={draw, rounded corners=2pt, inner sep=4pt, font=\small, align=center}, >={Stealth[length=2mm]}]
+\node[box] (sa) {study A};
+\node[box, below=of sa] (sb) {study B};
+\node[box, right=of sa] (pa) {predict A};
+\node[box, right=of sb] (pb) {predict B};
+\node[box, right=14mm of $(pa)!0.5!(pb)$] (ex) {exchange notes,\\ questions, answers};
+\node[box, right=of ex] (rv) {revise $\times 2$\\ per task};
+\node[box, right=of rv] (j) {joint};
+\node[box, below=10mm of pb] (sab) {study AB};
+\node[box, right=of sab] (pab) {predict AB};
+\draw[->] (sa) -- (pa); \draw[->] (sb) -- (pb);
+\draw[->] (pa) -- (ex); \draw[->] (pb) -- (ex);
+\draw[->] (ex) -- (rv); \draw[->] (rv) -- (j);
+\draw[->] (sab) -- (pab);
+\draw[->, dashed] (j.south) |- node[pos=0.75, above, font=\footnotesize] {token budget} (pab.east);
+\end{tikzpicture}
+\caption{Order of a run. \cond{pool} averages the outputs of the two \emph{predict} steps. \cond{ab} runs last so that its budget can match what \cond{a+b} spent.}
+\end{figure}
+
+\section{Measures}
+
+For predictions $p_i$ of outcomes $z_i \in \{0,1\}$, let $\ell(p,z) = -\log_2$ of the probability given to what happened, with $p$ clipped to $[0.01, 0.99]$. The usable information a condition $X$ extracts is estimated by how much better it does than the base rate $b$ of each kind of statement:
+\[
+\hat I_X = \frac1n \sum_i \bigl[\ell(b, z_i) - \ell(p_i, z_i)\bigr] \quad\text{bits per statement.}
+\]
+Accuracy and the Brier score $\frac1n\sum (p_i - z_i)^2$ are reported alongside.
+
+From these come the synergy of the original design and two comparisons that isolate interaction:
+\begin{align*}
+S_{\text{team}} &= \hat I_{A+B} - \hat I_A - \hat I_B, &
+D_{\text{int}} &= \hat I_{A+B} - \hat I_{AB}, &
+D_{\text{pool}} &= \hat I_{A+B} - \hat I_{\text{pool}}.
+\end{align*}
+$S_{\text{team}}$ has a known weakness. It is the negative of the co-information~\cite{mcgill1954}, which mixes two things: redundancy, when both views carry the same information (making $S$ negative), and synergy, when information appears only in the combination (making $S$ positive). A positive $S$ means synergy outweighs redundancy, not that redundancy is absent; separating them requires a partial information decomposition~\cite{williams2010}. Estimates make this worse: if the individual agents do worse than the base rate ($\hat I < 0$), $S$ is positive even when nothing was gained. The comparisons that answer the question are therefore $D_{\text{int}}$ (does talking beat holding everything in one head?) and $D_{\text{pool}}$ (does talking beat mechanically combining the answers?).
+
+The statements within a task are not independent, so all intervals come from resampling whole tasks. The complementarity of the two views is reported as how often exactly one of A and B is right, and as the correlation of their log-odds.
+
+Concepts recorded in the exchange are kept for the longitudinal runs, where the question is whether they help on new tasks.
+
+\section{What would count}
+
+The hypothesis is supported if $D_{\text{int}} > 0$ and $D_{\text{pool}} > 0$, with intervals excluding zero, at matched budget. It is contradicted if \cond{ab} matches or beats \cond{a+b}: then the gains of a team come from what is written down, not from the conversation.
+
+A positive result would still leave three explanations to tell apart, each with its own control:
+\begin{itemize}
+\item \emph{Structure, not partners.} Studying two halves separately may help one agent just as much. Control: one agent studies view A, then view B, with separate notes.
+\item \emph{Diversity, not complementarity.} Two independent samples of the same reasoning may beat one, whatever they see. Control: two agents with the same full view (\cond{ab+ab}).
+\item \emph{Dilution.} The single agent may do worse because a full view is more to read in the same budget. The second partition, by halves of the code rather than by role, varies this.
+\end{itemize}
+
+\section{After the baseline}
+
+The longitudinal part repeats the run on later snapshots (weeks 2, 4 and 8, counting the baseline as week 1), keeping the notes and concepts of earlier rounds and testing only on changes made after each new snapshot. The prediction of the hypothesis is that $D_{\text{int}}$ grows from round to round, and that concepts formed in one round are used, and are right, on the tasks of the next.
+
+\paragraph{Status.} The harness is written and tested end to end with an offline stand-in for the model, on a toy repository and on the Click snapshot (20 tasks, 180 statements). No model has been run; there are no results yet.
+
+\begin{thebibliography}{9}\small
+\bibitem{xu2020} Y.~Xu, S.~Zhao, J.~Song, R.~Stewart, S.~Ermon. A theory of usable information under computational constraints. \emph{ICLR}, 2020.
+\bibitem{mcgill1954} W.~J.~McGill. Multivariate information transmission. \emph{Psychometrika} 19:97--116, 1954.
+\bibitem{williams2010} P.~L.~Williams, R.~D.~Beer. Nonnegative decomposition of multivariate information. arXiv:1004.2515, 2010.
+\bibitem{zimmermann2005} T.~Zimmermann, P.~Weissgerber, S.~Diehl, A.~Zeller. Mining version histories to guide software changes. \emph{IEEE Trans.\ Software Engineering} 31(6):429--445, 2005.
+\end{thebibliography}
+
+\end{document}

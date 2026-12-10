@@ -1,0 +1,17 @@
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/
+
+# Clones, snapshots and views of the target repository (rebuilt by `twoeyes prepare`)
+work/
+
+# Full agent transcripts are large; predictions, usage and scores are kept.
+runs/*/transcripts/
+
+# LaTeX build files
+docs/paper/*.aux
+docs/paper/*.bbl
+docs/paper/*.blg
+docs/paper/*.log
+docs/paper/*.out
